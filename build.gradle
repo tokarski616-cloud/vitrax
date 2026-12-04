@@ -1,0 +1,84 @@
+import org.gradle.internal.os.OperatingSystem
+
+plugins {
+    id 'fabric-loom' version '1.19.7'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings "net.fabricmc:yarn:${project.yarn_mappings}:v2"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+}
+
+// ---------------------------------------------------------------------------
+// Native media bridge
+//
+// The JNI shared library is built with CMake for the host platform and packed
+// into the jar under native/<os>/<lib>. At runtime Vitrax extracts only the
+// library for the current platform, so one jar covers Windows, macOS and Linux.
+// ---------------------------------------------------------------------------
+def nativeOs = OperatingSystem.current().isWindows() ? "windows"
+        : OperatingSystem.current().isMacOsX() ? "macos" : "linux"
+def nativeLibName = nativeOs == "windows" ? "vitrax_media.dll"
+        : nativeOs == "macos" ? "libvitrax_media.dylib" : "libvitrax_media.so"
+def nativeBuildDir = layout.buildDirectory.dir("native-cmake")
+def nativeStageDir = layout.buildDirectory.dir("native-out")
+
+def cmakeConfigure = tasks.register('cmakeConfigure', Exec) {
+    def out = nativeBuildDir.get().asFile
+    inputs.dir(file('native'))
+    outputs.dir(out)
+    doFirst { out.mkdirs() }
+    commandLine 'cmake', '-S', file('native').absolutePath, '-B', out.absolutePath,
+            '-DCMAKE_BUILD_TYPE=Release', '-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=' + nativeStageDir.get().asFile.absolutePath
+}
+
+def cmakeBuild = tasks.register('cmakeBuild', Exec) {
+    dependsOn cmakeConfigure
+    commandLine 'cmake', '--build', nativeBuildDir.get().asFile.absolutePath, '--config', 'Release', '-j', '4'
+}
+
+def copyNative = tasks.register('copyNative', Copy) {
+    dependsOn cmakeBuild
+    from(nativeStageDir) {
+        include nativeLibName
+        into "native/${nativeOs}"
+    }
+    into layout.buildDirectory.dir("resources/main")
+}
+
+tasks.named('processResources') { dependsOn copyNative }
+
+processResources {
+    inputs.property "version", project.version
+    filesMatching("fabric.mod.json") {
+        expand "version": inputs.properties.version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 21
+    it.options.encoding = 'UTF-8'
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
+}
+
+jar {
+    from("LICENSE") { rename { "${it}_${project.base.archivesName.get()}" } }
+}

@@ -1,0 +1,262 @@
+<div id="vx-root" style="font-family:ui-sans-serif,system-ui,sans-serif;color:var(--foreground);">
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+    <span style="font-size:12px;opacity:.6;letter-spacing:.14em;">PALETTE</span>
+    <div id="vx-palettes" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+    <div>
+      <div id="vx-menu"></div>
+      <div style="font-size:11px;opacity:.55;margin-top:6px;">Menu — rail, module rows, settings inspector</div>
+    </div>
+    <div>
+      <div id="vx-hud"></div>
+      <div style="font-size:11px;opacity:.55;margin-top:6px;">In-game — plasma ESP column, crosshair plasma, media card</div>
+    </div>
+  </div>
+</div>
+<style>
+  #vx-root .vx-btn{border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);
+    color:var(--foreground);border-radius:999px;padding:5px 11px;font-size:11px;cursor:pointer;
+    letter-spacing:.06em;transition:.18s}
+  #vx-root .vx-btn:hover{background:rgba(255,255,255,.12)}
+  #vx-root .vx-btn.on{border-color:currentColor;background:rgba(255,255,255,.14);font-weight:600}
+</style>
+<script>
+(function(){
+  const P = {
+    "Midnight":{bg:"#0b0d14",sf:"#12141d",sa:"#1a1d28",bd:"#2a2e3d",tx:"#e8eaf2",td:"#7b8195",ac:"#7c8cff",al:"#59e0d0"},
+    "Blood Moon":{bg:"#10080a",sf:"#1c0d10",sa:"#261216",bd:"#4a2026",tx:"#f6e7e9",td:"#927478",ac:"#e82e4a",al:"#ff8a5c"},
+    "Aurora":{bg:"#080d10",sf:"#0e161a",sa:"#141f24",bd:"#1e3438",tx:"#e5f5f2",td:"#789492",ac:"#40dcb0",al:"#589eff"},
+    "Cyber":{bg:"#090910",sf:"#11101c",sa:"#181726",bd:"#2c2848",tx:"#eceaff",td:"#8582a8",ac:"#2ee0ff",al:"#c65cff"},
+    "Sakura":{bg:"#120e12",sf:"#1e181e",sa:"#292129",bd:"#473844",tx:"#fcf0f6",td:"#a38d9a",ac:"#ff8cbe",al:"#b29cff"}
+  };
+  const MODS = [
+    {n:"Kill Aura",d:"Auto-attacks when weapon recharges",on:true},
+    {n:"Aim Assist",d:"Smoothly pulls aim to target",on:true},
+    {n:"Trigger Bot",d:"Attacks the entity under your crosshair",on:false},
+    {n:"Auto Clicker",d:"Attacks as your weapon recharges",on:false}
+  ];
+  let cur = "Midnight", t0 = performance.now();
+
+  const el = id => document.getElementById(id);
+  const hexA = (h,a)=>`rgba(${parseInt(h.slice(1,3),16)},${parseInt(h.slice(3,5),16)},${parseInt(h.slice(5,7),16)},${a})`;
+
+  function drawMenu(c){
+    const C = P[cur], w=560,h=360;
+    c.clearRect(0,0,w,h);
+    const g=c.createLinearGradient(0,0,w,h);
+    g.addColorStop(0,hexA(C.bg,1)); g.addColorStop(1,"#05060a");
+    c.fillStyle=g; c.fillRect(0,0,w,h);
+    // fake world blob behind
+    c.globalAlpha=.20;
+    const bg=c.createRadialGradient(w*.72,h*.6,10,w*.72,h*.6,260);
+    bg.addColorStop(0,hexA(C.ac,1)); bg.addColorStop(1,"transparent");
+    c.fillStyle=bg; c.fillRect(0,0,w,h); c.globalAlpha=1;
+
+    const px=40,py=26,pw=480,ph=288;
+    // glow + shell
+    c.save(); c.shadowColor=hexA(C.ac,.45); c.shadowBlur=40;
+    rr(c,px,py,pw,ph,14); c.fillStyle=hexA(C.bg,.97); c.fill(); c.restore();
+    rr(c,px,py,pw,ph,14); c.strokeStyle=C.bd; c.lineWidth=1; c.stroke();
+
+    // rail
+    rr(c,px,py,118,ph,14); c.fillStyle=C.sf; c.fill();
+    c.fillStyle=C.sf; c.fillRect(px+100,py,18,ph);
+    c.fillStyle=C.bd; c.fillRect(px+117,py+10,1,ph-20);
+    // brand dot
+    const tt=(performance.now()-t0)/1000;
+    c.save(); c.shadowColor=hexA(C.ac,.9); c.shadowBlur=18;
+    dot(c,px+24,py+24,5,C.ac); c.restore();
+    dot(c,px+24+Math.cos(tt*1.6)*10,py+24+Math.sin(tt*1.6)*10,2.2,C.al);
+    txt(c,"VITRAX",px+38,py+20,C.tx,11,700);
+    txt(c,"1.21.11  //  MPRIS",px+38,py+30,C.td,8);
+    const cats=[["Combat","4/4"],["Movement","1/3"],["Visuals","3/7"],["Media","1/1"],["Client","2/2"]];
+    cats.forEach((cat,i)=>{
+      const ry=py+54+i*31, act=i===0;
+      if(act){ rr(c,px+10,ry,98,26,8); c.fillStyle=C.sa; c.fill();
+        c.fillStyle=C.ac; c.fillRect(px+10,ry+6,2,14);
+        c.save(); c.shadowColor=hexA(C.ac,.6); c.shadowBlur=14; c.fillStyle=hexA(C.ac,.5); c.fillRect(px+10,ry+6,2,14); c.restore(); }
+      txt(c,cat[0],px+20,ry+9,act?C.tx:C.td,10,act?600:400);
+      c.fillStyle=act?C.ac:C.td; c.font="8px ui-sans-serif"; c.textAlign="right";
+      c.fillText(cat[1],px+102,ry+17); c.textAlign="left";
+    });
+    // mini media card
+    rr(c,px+10,py+ph-60,98,50,8); c.fillStyle=C.sa; c.fill();
+    const ag=c.createLinearGradient(px+14,py+ph-56,px+48,py+ph-22);
+    ag.addColorStop(0,hexA(C.ac,.9)); ag.addColorStop(1,hexA(C.al,.7));
+    rr(c,px+14,py+ph-56,34,34,6); c.fillStyle=ag; c.fill();
+    txt(c,"keygen",px+52,py+ph-48,C.tx,8,600);
+    txt(c,"siouxxie",px+52,py+ph-38,C.td,7);
+    c.fillStyle=C.bd; c.fillRect(px+52,py+ph-30,50,2);
+    c.fillStyle=C.ac; c.fillRect(px+52,py+ph-30,50*.62,2);
+
+    // module list
+    const lx=px+126, lw=190;
+    txt(c,"Combat",lx,py+18,C.tx,11,600);
+    txt(c,"4 modules",lx,py+30,C.td,8);
+    c.fillStyle=C.bd; c.fillRect(lx,py+42,lw-14,1);
+    MODS.forEach((m,i)=>{
+      const ry=py+50+i*52;
+      if(i===0){ rr(c,lx-2,ry,lw-8,46,8); c.fillStyle=C.sa; c.fill(); c.fillStyle=C.ac; c.fillRect(lx-2,ry+8,2,30); }
+      txt(c,m.n,lx+10,ry+9,m.on?C.tx:C.td,10,500);
+      txt(c,m.d,lx+10,ry+21,C.td,7.5);
+      // switch
+      const swx=lx+lw-42, swy=ry+14, sw=28,sh=14;
+      rr(c,swx,swy,sw,sh,sh/2); c.fillStyle=m.on?hexA(C.ac,.85):C.bd; c.fill();
+      dot(c,swx+(m.on?sw-7:7),swy+sh/2,4.5,m.on?"#0b0d14":C.td);
+    });
+
+    // inspector
+    const ix=px+326, iw=pw-338;
+    txt(c,"Kill Aura",ix,py+18,C.tx,11,600);
+    txt(c,"Auto-attacks when weapon recharges",ix,py+30,C.td,8);
+    c.fillStyle=C.bd; c.fillRect(ix,py+42,iw,1);
+    const rows=[["Range","4.2",.55],["Aim speed","0.55",.30],["Rotation","1.0x",.45],["Extra wait","0 ticks",0]];
+    rows.forEach((r,i)=>{
+      const y=py+56+i*44;
+      txt(c,r[0],ix,y,C.td,8.5);
+      if(r[2]>0){
+        c.fillStyle=C.sa; rr(c,ix,y+14,iw-10,4,2); c.fill();
+        c.fillStyle=C.ac; rr(c,ix,y+14,(iw-10)*r[2],4,2); c.fill();
+        dot(c,ix+(iw-10)*r[2],y+16,3.5,C.ac);
+      } else {
+        rr(c,ix,y+12,iw-10,18,6); c.fillStyle=C.sa; c.fill(); c.strokeStyle=C.bd; c.stroke();
+        txt(c,r[1],ix+8,y+17,C.tx,8);
+      }
+    });
+    txt(c,"RShift  toggle   //   Esc  close",px+16,py+ph+16,C.td,8);
+  }
+
+  function drawHud(c){
+    const C=P[cur], w=560,h=360;
+    c.clearRect(0,0,w,h);
+    c.fillStyle="#07080c"; c.fillRect(0,0,w,h);
+    const g=c.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,hexA(C.ac,.55)); g.addColorStop(.30,hexA(C.ac,.18));
+    g.addColorStop(.60,hexA(C.al,.16)); g.addColorStop(1,"#05070a");
+    c.fillStyle=g; c.fillRect(0,0,w,h);
+    // ground
+    const gg=c.createLinearGradient(0,h*.62,0,h);
+    gg.addColorStop(0,"rgba(6,9,10,.75)"); gg.addColorStop(1,"#080a09");
+    c.fillStyle=gg; c.fillRect(0,h*.62,w,h*.38);
+    // horizon line
+    c.strokeStyle=hexA(C.al,.35); c.lineWidth=1;
+    c.beginPath(); c.moveTo(0,h*.62); c.lineTo(w,h*.62); c.stroke();
+
+    const tt=(performance.now()-t0)/1000;
+    // player at x=300
+    const px=300, feet=h*.70, head=h*.42;
+    // plasma column: white strands circling from feet to head
+    for(let s=0;s<3;s++){
+      c.beginPath();
+      for(let i=0;i<=60;i++){
+        const u=i/60, y=feet-(feet-head)*u;
+        const rad=(7+Math.sin(u*Math.PI)*11);
+        const ang=tt*2.4+u*7+s*2.09;
+        const x=px+Math.cos(ang)*rad;
+        const dep=(Math.sin(ang)+1)/2;
+        if(i===0)c.moveTo(x,y); else c.lineTo(x,y);
+      }
+      c.strokeStyle=`rgba(255,255,255,${0.55+0.40*Math.abs(Math.sin(tt*2+s))})`;
+      c.lineWidth=1.8; c.shadowColor="rgba(255,255,255,.95)"; c.shadowBlur=18; c.stroke(); c.shadowBlur=0;
+    }
+    // rising particles
+    for(let i=0;i<26;i++){
+      const seed=i*97.13;
+      const u=((tt*0.28+ (seed%100)/100)%1);
+      const y=feet-(feet-head)*u;
+      const ang=seed%6.283+tt*(1.1+(seed%3)*.35);
+      const rad=6+((seed*7)%14);
+      const a=Math.sin(u*Math.PI)*.8;
+      dot(c,px+Math.cos(ang)*rad,y,1.2+ (1-u)*1.6,`rgba(255,255,255,${a})`);
+    }
+    // body hint
+    c.fillStyle="rgba(20,24,28,.55)";
+    rr(c,px-7,head,14,feet-head,6); c.fill();
+    c.fillStyle="rgba(24,28,33,.7)"; dot(c,px,head-7,8,"rgba(24,28,33,.85)");
+
+    // crosshair plasma — mirrors CrosshairPlasma.java: two counter-rotating
+    // spiral arcs (~1.25 rad sweep) with a bright tapering head and a dot.
+    const cx=150, cy=182;
+    const arc=(dir,spin,rad,alpha0,pts,width)=>{
+      for(let i=pts;i>0;i--){
+        const u=i/pts;
+        const ang=dir*tt*2.1 + u*1.25 + spin;
+        const r=rad+(1-u)*7;
+        const a=Math.pow(1-u,2.2)*alpha0;
+        c.save(); c.shadowColor="rgba(255,255,255,.95)"; c.shadowBlur=16;
+        dot(c,cx+Math.cos(ang)*r,cy+Math.sin(ang)*r,width*(1-u)+.4,`rgba(255,255,255,${a})`);
+        c.restore();
+      }
+    };
+    arc(1, 0, 34, .95, 13, 3.0);
+    arc(-1, Math.PI, 29, .78, 10, 2.4);
+    c.save(); c.shadowColor="rgba(255,255,255,.95)"; c.shadowBlur=10;
+    dot(c,cx,cy,1.7,"rgba(255,255,255,.92)"); c.restore();
+    txt(c,"CROSSHAIR PLASMA",cx-42,cy+52,"rgba(255,255,255,.40)",7.5);
+
+    // watermark
+    rr(c,8,8,66,18,6); c.fillStyle=hexA(C.sf,.8); c.fill();
+    c.fillStyle=C.ac; c.beginPath(); c.arc(18,17,3,0,7); c.fill();
+    txt(c,"VITRAX",25,13,C.tx,8,700);
+
+    // module list right
+    const list=[["Kill Aura",1],["Plasma ESP",1],["Custom Sky",1],["Media HUD",1]];
+    list.forEach((m,i)=>{
+      const y=12+i*19;
+      c.font="8px ui-sans-serif";
+      const pw2=c.measureText(m[0]).width+22;
+      rr(c,w-8-pw2,y,pw2,16,5); c.fillStyle=hexA(C.sf,.78); c.fill();
+      c.fillStyle=C.ac; c.fillRect(w-8-pw2,y+3,2,10);
+      txt(c,m[0],w-8-pw2+10,y+4,C.tx,8);
+    });
+
+    // media card
+    const cw=180, ch=62, mx=w-cw-8, my=h-ch-8;
+    c.save(); c.shadowColor="rgba(0,0,0,.5)"; c.shadowBlur=16;
+    rr(c,mx,my,cw,ch,9); c.fillStyle=hexA(C.sf,.94); c.fill(); c.restore();
+    rr(c,mx,my,cw,ch,9); c.strokeStyle=C.bd; c.stroke();
+    const ag=c.createLinearGradient(mx+6,my+6,mx+50,my+56);
+    ag.addColorStop(0,hexA(C.ac,.95)); ag.addColorStop(1,hexA(C.al,.8));
+    rr(c,mx+6,my+6,46,46,6); c.fillStyle=ag; c.fill();
+    txt(c,"keygen",mx+58,my+10,C.tx,8.5,600);
+    txt(c,"siouxxie sixxsta",mx+58,my+21,C.td,7);
+    c.fillStyle=C.bd; c.fillRect(mx+58,my+32,cw-68,2);
+    c.fillStyle=C.ac; c.fillRect(mx+58,my+32,(cw-68)*.55,2);
+    txt(c,"NOW PLAYING",mx+58,my+40,C.ac,7,600);
+
+    // subtitle strip
+    txt(c,"Plasma ESP  ·  rising column  ·  occlusion aware",12,h-18,"rgba(255,255,255,.45)",8);
+  }
+
+  function rr(c,x,y,w,h,r){c.beginPath();c.moveTo(x+r,y);c.arcTo(x+w,y,x+w,y+h,r);
+    c.arcTo(x+w,y+h,x,y+h,r);c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();}
+  function dot(c,x,y,r,col){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=col;c.fill();}
+  function txt(c,s,x,y,col,size,wt){c.fillStyle=col;c.font=`${wt||400} ${size}px ui-sans-serif,system-ui,sans-serif`;c.textAlign="left";c.fillText(s,x,y+size);}
+
+  function mount(id, drawFn){
+    const host=el(id);
+    const cv=document.createElement("canvas");
+    cv.width=560; cv.height=360;
+    cv.style.width="100%"; cv.style.height="auto"; cv.style.borderRadius="12px";
+    cv.style.border="1px solid rgba(255,255,255,.10)"; cv.style.display="block";
+    host.appendChild(cv);
+    const c=cv.getContext("2d");
+    function loop(){ drawFn(c); requestAnimationFrame(loop); }
+    loop();
+  }
+
+  const pal=el("vx-palettes");
+  Object.keys(P).forEach(k=>{
+    const b=document.createElement("button");
+    b.className="vx-btn"+(k===cur?" on":"");
+    b.textContent=k;
+    b.style.color=P[k].ac;
+    b.onclick=()=>{cur=k; [...pal.children].forEach(x=>x.classList.remove("on")); b.classList.add("on");};
+    pal.appendChild(b);
+  });
+
+  mount("vx-menu", drawMenu);
+  mount("vx-hud", drawHud);
+})();
+</script>

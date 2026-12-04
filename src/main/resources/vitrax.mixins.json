@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.vitrax.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "client": [
+    "SkyMixin",
+    "CrosshairMixin",
+    "FogMixin",
+    "FullbrightMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

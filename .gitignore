@@ -1,0 +1,29 @@
+# Gradle / Loom
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# Development run directory (worlds, logs, options, downloaded assets)
+run/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.code-workspace
+.classpath
+.project
+.settings/
+bin/
+out/
+
+# OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local native build output
+native/build/
+*.exp
+*.pdb
+*.ilk

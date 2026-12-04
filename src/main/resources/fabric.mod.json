@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "vitrax",
+  "version": "${version}",
+  "name": "Vitrax",
+  "description": "Vitrax — a single-player visual utility client: plasma ESP, custom sky, media HUD and combat helpers.",
+  "authors": ["Vitrax"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["dev.vitrax.VitraxClient"]
+  },
+  "mixins": [
+    { "config": "vitrax.mixins.json", "environment": "client" }
+  ],
+  "depends": {
+    "fabricloader": ">=0.20.0",
+    "minecraft": "~1.21.11",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
