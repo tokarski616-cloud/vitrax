@@ -144,8 +144,8 @@ Windows: install a JDK 21, CMake, and **Visual Studio Build Tools** with the
 ### Build
 
 ```bash
-git clone <your-repo-url>
-cd vitrax-client
+git clone https://github.com/tokarski616-cloud/vitrax
+cd vitrax
 
 ./gradlew build
 ```
